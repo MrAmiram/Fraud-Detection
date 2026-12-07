@@ -1,0 +1,5 @@
+Model,Training Time (s)
+Logistic Regression,2.837540900000022
+Random Forest,83.89324010000018
+XGBoost,5.659679999998843
+LightGBM,4.464213000001109

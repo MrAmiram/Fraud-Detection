@@ -1,85 +1,72 @@
+"""Initialize and train the four baseline classifiers."""
+
+from time import perf_counter
+
+from lightgbm import LGBMClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from xgboost import XGBClassifier
-from lightgbm import LGBMClassifier
-import time
+
 
 class FraudDetectionModels:
-    #for management models
+    """Small model registry shared by the modeling notebook."""
 
-    def __init__(self):
+    def __init__(self, random_state=42):
+        self.random_state = random_state
         self.models = {}
         self.trained_models = {}
 
     def initialize_models(self):
-        #for creating models
+        """Create fresh estimators with reproducible random seeds."""
+        self.trained_models.clear()
         self.models = {
-            'Logistic Regression': LogisticRegression(
-                max_iter= 1000,
-                random_state= 42
+            "Logistic Regression": LogisticRegression(
+                max_iter=1000, random_state=self.random_state
             ),
-
-            'Random Forest': RandomForestClassifier(
-                n_estimators= 100,
-                max_depth= 10,
-                random_state= 42,
-                n_jobs= -1
+            "Random Forest": RandomForestClassifier(
+                n_estimators=100,
+                max_depth=10,
+                random_state=self.random_state,
+                n_jobs=-1,
             ),
-
-            'XGBoost': XGBClassifier(
-                n_estimators= 100,
-                max_depth= 6,
-                learning_rate= 0.1,
-                random_state= 42,
-                eval_metric= 'logloss'
+            "XGBoost": XGBClassifier(
+                n_estimators=100,
+                max_depth=6,
+                learning_rate=0.1,
+                random_state=self.random_state,
+                eval_metric="logloss",
+                n_jobs=-1,
             ),
-
-            'LightGBM': LGBMClassifier(
-                n_estimators= 100,
-                max_depth= 6,
-                learning_rate= 0.1,
-                random_state= 42,
-                verbose= -1
-            )
-
+            "LightGBM": LGBMClassifier(
+                n_estimators=100,
+                max_depth=6,
+                learning_rate=0.1,
+                random_state=self.random_state,
+                verbosity=-1,
+                n_jobs=-1,
+            ),
         }
-            
-        print(f"{len(self.models)} models is ready!")
-        
         return self.models
 
-    def train_models(self ,model_name ,x_train ,y_train):
-        #for learning one model
-
+    def train_models(self, model_name, x_train, y_train):
+        """Fit one model and return it with elapsed training seconds."""
         if model_name not in self.models:
-            raise ValueError(f"{model_name} not in models list!")
-        
-        print(f"{'='*50} \n")
-        print(f'{model_name} selected for learning')
-        print(f"{'='*50} \n")
-
-        start_time = time.time()
+            raise ValueError(
+                f"Unknown model {model_name!r}; call initialize_models() first."
+            )
+        start = perf_counter()
         model = self.models[model_name]
-        model.fit(x_train , y_train)
-        traning_time = time.time() - start_time
-
+        model.fit(x_train, y_train)
+        elapsed = perf_counter() - start
         self.trained_models[model_name] = model
+        return model, elapsed
 
-        print(f"model learned in {traning_time}S")
-
-        return model, traning_time
-    
-    def train_all_models(self ,x_train ,y_train ):
-        #for learning all of models
-
+    def train_all_models(self, x_train, y_train):
+        """Train every initialized model; refuse an empty registry."""
+        if not self.models:
+            raise ValueError("Call initialize_models() first.")
         results = {}
-
-        for model_name in self.models.keys():
-            model, traning_time = self.train_models(model_name ,x_train ,y_train )
-            results[model_name]= {
-                'model': model ,
-                'training_time':traning_time
-            }
-
+        for name in self.models:
+            model, elapsed = self.train_models(name, x_train, y_train)
+            results[name] = {"model": model, "training_time": elapsed}
         return results
-    

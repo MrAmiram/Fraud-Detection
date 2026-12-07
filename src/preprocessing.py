@@ -1,49 +1,44 @@
-import numpy as np
-from sklearn.preprocessing import StandardScaler
+"""Training-only scaling and resampling."""
+
+from imblearn.combine import SMOTETomek
 from imblearn.over_sampling import SMOTE
 from imblearn.under_sampling import RandomUnderSampler
-from imblearn.combine import SMOTETomek
+from sklearn.preprocessing import StandardScaler
+
 
 class Preprocessing:
-    #for preprocessing data
+    """Fit preprocessing on training data; leave the test distribution intact."""
 
-    def __init__(self):
+    def __init__(self, random_state=42):
         self.scaler = StandardScaler()
+        self.random_state = random_state
 
-    def scale_features(self , x_train , x_test , columns_to_scale=['Amount', 'Time']):
-        x_train_scaled = x_train.copy()
-        x_test_scaled = x_test.copy()
+    def scale_features(self, x_train, x_test, columns_to_scale=None):
+        """Scale Amount/Time by default using training statistics only.
 
-        if columns_to_scale:
-            x_train_scaled[columns_to_scale] = self.scaler.fit_transform(
-                x_train[columns_to_scale]
+        Pass an empty sequence to leave all columns unchanged.
+        Inputs are copied, so the original dataframes are not modified.
+        """
+        columns = (
+            ["Amount", "Time"] if columns_to_scale is None else list(columns_to_scale)
+        )
+        train, test = x_train.copy(), x_test.copy()
+        if columns:
+            train[columns] = self.scaler.fit_transform(x_train[columns])
+            test[columns] = self.scaler.transform(x_test[columns])
+        return train, test
+
+    def handle_imbalance(self, x_train, y_train, method="smote"):
+        """Resample training data only (SMOTE needs >=6 minority samples)."""
+        samplers = {
+            "smote": SMOTE,
+            "undersample": RandomUnderSampler,
+            "smotetomek": SMOTETomek,
+        }
+        if method not in samplers:
+            raise ValueError(
+                f"Unknown method {method!r}. Choose from {list(samplers)}."
             )
-            x_test_scaled[columns_to_scale] = self.scaler.fit_transform(
-                x_test[columns_to_scale]
-            )   
-            print(f"{columns_to_scale} be scaled successfully!")
-
-        return x_train_scaled , x_test_scaled
-
-    def handle_imbalance(self, x_train , y_train , method= 'smote'):
-        print(f"Befor {method}:")
-        print(f" Class 0: {(y_train == 0 ).sum()}")
-        print(f" Class 1: {(y_train == 1 ).sum()}")
-        
-        if method == 'smote' :
-            sampler = SMOTE(random_state=42)
-        elif method == 'undersample' :
-            sampler = RandomUnderSampler(random_state=42)
-        elif method == 'smotetomek' :
-            sampler = SMOTETomek(random_state=42)
-        else:
-            raise ValueError(f"{method} not supported!")
-        
-        x_resampled , y_resampled = sampler.fit_resample(x_train , y_train)
-
-        print(f"After {method}: ")
-        print(f" Class 0: {(y_resampled == 0).sum()}")
-        print(f" Class 1: {(y_resampled == 1).sum()}")
-
-        return x_resampled , y_resampled
-    
+        return samplers[method](random_state=self.random_state).fit_resample(
+            x_train, y_train
+        )
